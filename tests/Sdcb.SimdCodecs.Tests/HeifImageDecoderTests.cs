@@ -356,10 +356,10 @@ public sealed class HeifImageDecoderTests
         hash.AppendData(BitConverter.GetBytes(width));
         hash.AppendData(BitConverter.GetBytes(height));
         hash.AppendData(pixels);
-        return Convert.ToHexStringLower(hash.GetHashAndReset());
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 
-    private static readonly Lock GoldenLock = new();
+    private static readonly object GoldenLock = new();
 
     private static void CheckGolden(string fixture, string kind, int width, int height, ReadOnlySpan<byte> pixels)
     {

@@ -68,6 +68,7 @@ public static partial class WebpDecoder
             rgbaRow = WebpBufferPool<byte>.Rent(checked(source.Width * 4));
             layoutRow = channels == 3 ? WebpBufferPool<byte>.Rent(checked(source.Width * 3)) : null;
             boxRow = box is null ? null : WebpBufferPool<byte>.Rent(box.OutputRowBytes);
+#if NET9_0_OR_GREATER
             ReadOnlySpan<byte> alphaSpan = alpha is null ? ReadOnlySpan<byte>.Empty : alpha.AsSpan(0, checked(width * height));
             var sink = new RegionSink(width, height, fancy, alphaSpan, tRows, chromaRows, source, layout, rgbaRow, layoutRow,
                 box, boxRow, destination, destinationStride, destinationFormat, scaledRegion.Width);
@@ -77,6 +78,22 @@ public static partial class WebpDecoder
             {
                 throw new InvalidDataException("The VP8 frame ended before the region.");
             }
+#else
+            unsafe
+            {
+                fixed (byte* destPtr = destination)
+                {
+                    var sink = new RegionSink(width, height, fancy, alpha, tRows, chromaRows, source, layout, rgbaRow, layoutRow,
+                        box, boxRow, destPtr, destination.Length, destinationStride, destinationFormat, scaledRegion.Width);
+                    Vp8Decoder.DecodeFrame(bitstream, width, height, WebpAblation.None, ref sink, cancellationToken,
+                        rowLimit: source.Y + source.Height);
+                    if (sink.RowsWritten != scaledRegion.Height)
+                    {
+                        throw new InvalidDataException("The VP8 frame ended before the region.");
+                    }
+                }
+            }
+#endif
         }
         finally
         {
@@ -94,6 +111,7 @@ public static partial class WebpDecoder
     /// converts the window's columns to RGBA, puts each row into the decoder's layout, box-filters it when there is a
     /// box, and converts each finished output row into the destination.
     /// </summary>
+#if NET9_0_OR_GREATER
     private ref struct RegionSink : IVp8RowSink
     {
         private readonly int _width;
@@ -134,6 +152,53 @@ public static partial class WebpDecoder
             _destinationFormat = destinationFormat;
             _outputWidth = outputWidth;
         }
+#else
+    private unsafe struct RegionSink : IVp8RowSink
+    {
+        private readonly int _width;
+        private readonly int _height;
+        private readonly bool _fancy;
+        private readonly byte[]? _alphaArray;
+        private readonly ushort[] _tRows;
+        private readonly byte[] _chromaRows;
+        private readonly PixelRect _source;
+        private readonly PixelFormat _layout;
+        private readonly byte[] _rgbaRow;
+        private readonly byte[]? _layoutRow;
+        private readonly BoxDownscaler? _box;
+        private readonly byte[]? _boxRow;
+        private readonly byte* _destinationPtr;
+        private readonly int _destinationLength;
+        private readonly int _destinationStride;
+        private readonly PixelFormat _destinationFormat;
+        private readonly int _outputWidth;
+
+        public RegionSink(int width, int height, bool fancy, byte[]? alpha, ushort[] tRows, byte[] chromaRows,
+            PixelRect source, PixelFormat layout, byte[] rgbaRow, byte[]? layoutRow, BoxDownscaler? box, byte[]? boxRow,
+            byte* destinationPtr, int destinationLength, int destinationStride, PixelFormat destinationFormat, int outputWidth)
+        {
+            _width = width;
+            _height = height;
+            _fancy = fancy;
+            _alphaArray = alpha;
+            _tRows = tRows;
+            _chromaRows = chromaRows;
+            _source = source;
+            _layout = layout;
+            _rgbaRow = rgbaRow;
+            _layoutRow = layoutRow;
+            _box = box;
+            _boxRow = boxRow;
+            _destinationPtr = destinationPtr;
+            _destinationLength = destinationLength;
+            _destinationStride = destinationStride;
+            _destinationFormat = destinationFormat;
+            _outputWidth = outputWidth;
+        }
+
+        private ReadOnlySpan<byte> _alpha => _alphaArray is null ? ReadOnlySpan<byte>.Empty : _alphaArray.AsSpan(0, checked(_width * _height));
+        private Span<byte> _destination => new(_destinationPtr, _destinationLength);
+#endif
 
         /// <summary>Output rows written to the destination so far.</summary>
         public int RowsWritten { get; private set; }

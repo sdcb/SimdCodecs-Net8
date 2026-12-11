@@ -168,7 +168,7 @@ internal static partial class Av1IntraPred
                 var prod = vAlpha * (Vector128.Create(lRow.Slice(j, 4)) - vAvg);
                 var mag = Vector128.ShiftRightArithmetic(Vector128.Abs(prod) + round, 6);
                 var scaled = Vector128.ConditionalSelect(Vector128.LessThan(prod, Vector128<int>.Zero), -mag, mag);
-                var v = Vector128.Clamp(dc + scaled, Vector128<int>.Zero, vMax);
+                var v = Vector128.Min(Vector128.Max(dc + scaled, Vector128<int>.Zero), vMax);
                 Px.Store4(ref c4, v);
             }
         }

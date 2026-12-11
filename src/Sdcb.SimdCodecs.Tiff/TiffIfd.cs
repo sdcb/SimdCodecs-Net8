@@ -22,6 +22,7 @@ internal interface ITiffBytes
     ReadOnlySpan<byte> View(long offset, int length, ref byte[]? buffer);
 }
 
+#if NET9_0_OR_GREATER
 internal readonly ref struct SpanBytes(ReadOnlySpan<byte> bytes) : ITiffBytes
 {
     private readonly ReadOnlySpan<byte> _bytes = bytes;
@@ -42,6 +43,28 @@ internal readonly ref struct SpanBytes(ReadOnlySpan<byte> bytes) : ITiffBytes
         return _bytes.Slice((int)offset, length);
     }
 }
+#else
+internal readonly unsafe struct SpanBytes(byte* ptr, int totalLength) : ITiffBytes
+{
+    private ReadOnlySpan<byte> Bytes => new(ptr, totalLength);
+
+    public long Length => totalLength;
+
+    public void Read(long offset, scoped Span<byte> destination)
+    {
+        if (offset < 0 || offset + destination.Length > totalLength)
+            throw new InvalidDataException("TIFF data extends past the end of the file");
+        Bytes.Slice((int)offset, destination.Length).CopyTo(destination);
+    }
+
+    public ReadOnlySpan<byte> View(long offset, int length, ref byte[]? buffer)
+    {
+        if (offset < 0 || offset + length > totalLength)
+            throw new InvalidDataException("TIFF data extends past the end of the file");
+        return Bytes.Slice((int)offset, length);
+    }
+}
+#endif
 
 internal static class TiffBuffers
 {
@@ -170,7 +193,12 @@ internal static class TiffIfdParser
     /// BigTIFF specification: version 43, then the offset size, which must be 8, a reserved 0, and an 8-byte first-IFD
     /// offset). Returns the file's format and the first IFD's offset.
     /// </summary>
-    public static (TiffFormat Format, long FirstIfd) ReadHeader<T>(ref T src) where T : ITiffBytes, allows ref struct
+    public static (TiffFormat Format, long FirstIfd) ReadHeader<T>(ref T src) 
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         if (src.Length < 8) throw new InvalidDataException("TIFF too small for header");
         Span<byte> h = stackalloc byte[16];
@@ -198,7 +226,12 @@ internal static class TiffIfdParser
     }
 
     /// <summary>The entry count of the directory at <paramref name="ifdOffset"/>, checked to lie inside the file with its next-IFD pointer.</summary>
-    private static long EntryCount<T>(ref T src, long ifdOffset, TiffFormat f) where T : ITiffBytes, allows ref struct
+    private static long EntryCount<T>(ref T src, long ifdOffset, TiffFormat f) 
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         if (ifdOffset <= 0 || ifdOffset > src.Length - f.CountSize) throw new InvalidDataException("IFD offset out of bounds");
         Span<byte> countBytes = stackalloc byte[8];
@@ -213,7 +246,12 @@ internal static class TiffIfdParser
     }
 
     /// <summary>The next-IFD offset of the directory at <paramref name="ifdOffset"/>, without interpreting a single tag.</summary>
-    public static long ReadNextIfdOffset<T>(ref T src, long ifdOffset, TiffFormat f) where T : ITiffBytes, allows ref struct
+    public static long ReadNextIfdOffset<T>(ref T src, long ifdOffset, TiffFormat f) 
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         var count = EntryCount(ref src, ifdOffset, f);
         Span<byte> next = stackalloc byte[8];
@@ -222,7 +260,12 @@ internal static class TiffIfdParser
         return Offset(next, f);
     }
 
-    public static ParsedIfd Parse<T>(ref T src, long ifdOffset, TiffFormat f) where T : ITiffBytes, allows ref struct
+    public static ParsedIfd Parse<T>(ref T src, long ifdOffset, TiffFormat f) 
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         var entryCount = (int)EntryCount(ref src, ifdOffset, f);
         var entrySize = f.EntrySize;
@@ -573,7 +616,12 @@ internal static class TiffIfdParser
 
     /// <summary>One RATIONAL as a non-negative double, or 0 when the tag is not a usable RATIONAL (resolution is metadata: never a reason to refuse a page).</summary>
     private static double LenientRational<T>(ref T src, TiffFieldType type, ulong count, ReadOnlySpan<byte> valueSpan, TiffFormat f)
-        where T : ITiffBytes, allows ref struct
+        
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         if (type != TiffFieldType.Rational || count < 1) return 0;
         try
@@ -607,7 +655,12 @@ internal static class TiffIfdParser
     /// can actually hold BEFORE anything is allocated.
     /// </summary>
     private static byte[] Value<T>(ref T src, ulong count, int elemSize, ReadOnlySpan<byte> valueSpan, TiffFormat f)
-        where T : ITiffBytes, allows ref struct
+        
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         // count <= Length (or the slot size) once this passes, so the product below cannot overflow.
         if (count > (ulong)Math.Max(src.Length, f.OffsetSize))
@@ -624,7 +677,12 @@ internal static class TiffIfdParser
     }
 
     private static ushort[] ShortArray<T>(ref T src, TiffFieldType type, ulong count, ReadOnlySpan<byte> valueSpan, TiffFormat f)
-        where T : ITiffBytes, allows ref struct
+        
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         if (type != TiffFieldType.Short) throw new NotSupportedException($"Expected SHORT, got {type}");
         if (count == 0) throw new InvalidDataException("Empty SHORT array");
@@ -636,7 +694,12 @@ internal static class TiffIfdParser
 
     /// <summary>A SHORT / LONG array (StripOffsets and the like), or in BigTIFF also LONG8, as longs.</summary>
     private static long[] LongOrShortArray<T>(ref T src, TiffFieldType type, ulong count, ReadOnlySpan<byte> valueSpan, TiffFormat f)
-        where T : ITiffBytes, allows ref struct
+        
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         var elemSize = type switch
         {
@@ -663,7 +726,12 @@ internal static class TiffIfdParser
     }
 
     private static float[] FloatArray<T>(ref T src, TiffFieldType type, ulong count, ReadOnlySpan<byte> valueSpan, TiffFormat f)
-        where T : ITiffBytes, allows ref struct
+        
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         if (type != TiffFieldType.Float) throw new NotSupportedException($"Expected FLOAT, got {type}");
         if (count == 0) throw new InvalidDataException("Empty FLOAT array");
@@ -675,7 +743,12 @@ internal static class TiffIfdParser
     }
 
     private static double[] RationalArray<T>(ref T src, TiffFieldType type, ulong count, ReadOnlySpan<byte> valueSpan, TiffFormat f)
-        where T : ITiffBytes, allows ref struct
+        
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         if (type != TiffFieldType.Rational) throw new NotSupportedException($"Expected RATIONAL, got {type}");
         if (count == 0) throw new InvalidDataException("Empty RATIONAL array");
@@ -691,7 +764,12 @@ internal static class TiffIfdParser
     }
 
     private static byte[] ByteArray<T>(ref T src, TiffFieldType type, ulong count, ReadOnlySpan<byte> valueSpan, TiffFormat f)
-        where T : ITiffBytes, allows ref struct
+        
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         if (type != TiffFieldType.Undefined && type != TiffFieldType.Byte)
             throw new NotSupportedException($"Expected UNDEFINED/BYTE, got {type}");

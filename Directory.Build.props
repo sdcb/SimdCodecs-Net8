@@ -1,6 +1,7 @@
 <Project>
 
   <PropertyGroup>
+    <LangVersion>14</LangVersion>
     <!-- Non-release builds use this version family; release packages use the Git tag
          (see .github/workflows/dotnet.yml). -->
     <VersionMajorMinor>2.1</VersionMajorMinor>

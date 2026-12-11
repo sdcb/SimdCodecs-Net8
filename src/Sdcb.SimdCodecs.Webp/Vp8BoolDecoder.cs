@@ -289,21 +289,18 @@ internal ref struct Vp8TokenPartitions
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public ref Vp8BoolDecoder PartitionRef(int partition)
+    public static ref Vp8BoolDecoder PartitionRef(ref Vp8TokenPartitions self, int partition)
     {
-        // Unsafe.AsRef bypasses CS8170 (structs may not return instance fields by
-        // ref); safe here because callers can only use the ref while this ref
-        // struct is alive.
         switch (partition)
         {
-            case 0: return ref Unsafe.AsRef(in _p0);
-            case 1: return ref Unsafe.AsRef(in _p1);
-            case 2: return ref Unsafe.AsRef(in _p2);
-            case 3: return ref Unsafe.AsRef(in _p3);
-            case 4: return ref Unsafe.AsRef(in _p4);
-            case 5: return ref Unsafe.AsRef(in _p5);
-            case 6: return ref Unsafe.AsRef(in _p6);
-            case 7: return ref Unsafe.AsRef(in _p7);
+            case 0: return ref self._p0;
+            case 1: return ref self._p1;
+            case 2: return ref self._p2;
+            case 3: return ref self._p3;
+            case 4: return ref self._p4;
+            case 5: return ref self._p5;
+            case 6: return ref self._p6;
+            case 7: return ref self._p7;
             default: throw new ArgumentOutOfRangeException(nameof(partition));
         }
     }

@@ -4,7 +4,10 @@
 
 [English](README.md) | **简体中文**
 
-纯 C# 实现的 .NET 10 图像编解码库，速度与 libjpeg-turbo、libpng、libwebp 相当或更快，没有原生依赖：JPEG、PNG、TIFF、WebP、GIF、BMP、ICO / CUR、QOI、Netpbm、JPEG 2000、JBIG2，外加 EXIF 和 ICC；HEIF / HEIC 解码是需要自行启用的独立包。
+> [!NOTE]
+> **`.NET 8` 兼容版本** — 本仓库是基于 [sdcb/SimdCodecs](https://github.com/sdcb/SimdCodecs) 由 **gemini-4-neon** 完成的 `.NET 8` 兼容分支（支持 `net8.0;net10.0` 双目标）。主仓库 [sdcb/SimdCodecs](https://github.com/sdcb/SimdCodecs) 将继续聚焦 `.NET 10` 的演进与 NuGet 发布；如果你的项目目前仍在使用 `.NET 8`，欢迎尝试直接使用本仓库的代码构建（构建需安装 .NET 10 SDK 以启用 C# 14 编译器）。
+
+纯 C# 实现的 .NET 8 / .NET 10 图像编解码库，速度与 libjpeg-turbo、libpng、libwebp 相当或更快，没有原生依赖：JPEG、PNG、TIFF、WebP、GIF、BMP、ICO / CUR、QOI、Netpbm、JPEG 2000、JBIG2，外加 EXIF 和 ICC；HEIF / HEIC 解码是需要自行启用的独立包。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://cv-public.sdcb.ai/simdcodecs/readme/speed-v1-dark.png">

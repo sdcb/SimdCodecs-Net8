@@ -60,7 +60,8 @@ internal static class BmpKernels
             // Lane 0 takes pixels 0-3 (bytes 0-11), lane 1 pixels 4-7 (bytes 12-23): a dword permute moves
             // bytes 12-27 into lane 1, then one in-lane shuffle expands both.
             var lanes = Vector256.Create(0, 1, 2, 3, 3, 4, 5, 6);
-            var mask = Vector256.Create(Mask24To32(outer));
+            var mask128 = Mask24To32(outer);
+            var mask = Vector256.Create(mask128, mask128);
             var alpha = Vector256.Create(0xFF000000u).AsByte();
             // Loads 32 bytes at 3x (needs 3x + 32 <= source.Length); stores 32 at 4x (x + 8 <= width).
             for (; x + 8 <= width && 3L * x + 32 <= source.Length; x += 8)
@@ -123,7 +124,8 @@ internal static class BmpKernels
 
         if (tier >= Vector256Tier && Avx2.IsSupported)
         {
-            var mask = Vector256.Create(Mask32(control));
+            var mask128 = Mask32(control);
+            var mask = Vector256.Create(mask128, mask128);
             var or = Vector256.Create(set).AsByte();
             var acc = Vector256<byte>.Zero;
             // Four vectors a step (loads and stores 128 bytes at 4x: x + 32 <= width), then one (32 bytes at 4x:
@@ -207,7 +209,8 @@ internal static class BmpKernels
         if (tier >= Vector256Tier && Avx2.IsSupported)
         {
             // Each lane packs its four pixels into its low 12 bytes; a dword permute closes the gap.
-            var mask = Vector256.Create(Mask32To24(c0, c1, c2));
+            var mask128 = Mask32To24(c0, c1, c2);
+            var mask = Vector256.Create(mask128, mask128);
             var lanes = Vector256.Create(0, 1, 2, 4, 5, 6, 7, 7);
             // Loads 32 bytes at 4x (x + 8 <= width); stores 32 at 3x (3x + 32 <= destination.Length): the last
             // 8 bytes of the store are overwritten by the next step or the scalar tail.
@@ -260,7 +263,8 @@ internal static class BmpKernels
         {
             var spread = Vector256.Create(0, 1, 2, 3, 3, 4, 5, 6);
             var close = Vector256.Create(0, 1, 2, 4, 5, 6, 7, 7);
-            var mask = Vector256.Create(MaskSwap24());
+            var mask128 = MaskSwap24();
+            var mask = Vector256.Create(mask128, mask128);
             // Loads 32 bytes at 3x (3x + 32 <= source.Length); stores 32 at 3x (3x + 32 <= destination.Length),
             // the last 8 rewritten by the next step or the scalar tail.
             for (; x + 8 <= width && 3L * x + 32 <= source.Length && 3L * x + 32 <= destination.Length; x += 8)

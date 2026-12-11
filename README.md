@@ -4,7 +4,10 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Pure C# image codecs for .NET 10, as fast as libjpeg-turbo, libpng and libwebp, with no native binaries: JPEG, PNG, TIFF, WebP, GIF, BMP, ICO / CUR, QOI, Netpbm, JPEG 2000 and JBIG2, plus EXIF and ICC, and HEIF / HEIC decoding as an opt-in package.
+> [!NOTE]
+> **`.NET 8` Compatibility Edition** — This repository is a `.NET 8`-compatible fork of [sdcb/SimdCodecs](https://github.com/sdcb/SimdCodecs) (multi-targeting `net8.0;net10.0`), adapted with **gemini-4-neon**. Upstream [sdcb/SimdCodecs](https://github.com/sdcb/SimdCodecs) continues to focus on `.NET 10` for ongoing development and NuGet releases; if your project currently targets `.NET 8`, feel free to try or build directly from the source in this repository (requires the .NET 10 SDK to build with C# 14).
+
+Pure C# image codecs for .NET 8 and .NET 10, as fast as libjpeg-turbo, libpng and libwebp, with no native binaries: JPEG, PNG, TIFF, WebP, GIF, BMP, ICO / CUR, QOI, Netpbm, JPEG 2000 and JBIG2, plus EXIF and ICC, and HEIF / HEIC decoding as an opt-in package.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://cv-public.sdcb.ai/simdcodecs/readme/speed-v1-dark.png">

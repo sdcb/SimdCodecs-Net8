@@ -122,7 +122,11 @@ internal static class Vp8Decoder
         ref TSink sink,
         CancellationToken cancellationToken = default,
         int rowLimit = int.MaxValue)
+#if NET9_0_OR_GREATER
         where TSink : IVp8RowSink, allows ref struct
+#else
+        where TSink : IVp8RowSink
+#endif
     {
         int partitionLength = ReadFrameTag(frame, frame.Length, width, height);
         var header = new Vp8BoolDecoder(frame.Slice(10, partitionLength));
@@ -137,7 +141,7 @@ internal static class Vp8Decoder
             while (state.MacroblockY < state.MacroblockHeight)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                state.ReconstructRow(ref header, ref tokens.PartitionRef(state.MacroblockY & partitionMask));
+                state.ReconstructRow(ref header, ref Vp8TokenPartitions.PartitionRef(ref tokens, state.MacroblockY & partitionMask));
                 if (state.FinishRow(ref sink, rowLimit))
                 {
                     break;
@@ -507,7 +511,11 @@ internal static class Vp8Decoder
         /// <paramref name="rowLimit"/>.
         /// </summary>
         public bool FinishRow<TSink>(ref TSink sink, int rowLimit)
+#if NET9_0_OR_GREATER
             where TSink : IVp8RowSink, allows ref struct
+#else
+            where TSink : IVp8RowSink
+#endif
         {
             bool skipCopy = (_ablation & WebpAblation.SkipMacroblockCopy) != 0;
             int mbY = MacroblockY;

@@ -276,7 +276,7 @@ public sealed class JpegGainMapTests
         cleanMap.ShouldBe(mapJpeg);
 
         // Keep the gain map, swap the base, re-encoding neither.
-        var newBase = EncodeJpeg(GrayRampRgb(64, 32).Reverse().ToArray(), 64, 32);
+        var newBase = EncodeJpeg(Enumerable.Reverse(GrayRampRgb(64, 32)).ToArray(), 64, 32);
         JpegGainMap.TryRead(JpegGainMap.Assemble(newBase, cleanMap, Boost4X), out var swapped).ShouldBeTrue();
         swapped!.GainMap.Width.ShouldBe(16);
 

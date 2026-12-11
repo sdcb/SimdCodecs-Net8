@@ -140,8 +140,65 @@ internal static class Vp8LoopFilter
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> AddSaturate(Vector128<byte> a, Vector128<byte> b)
+    {
+#if NET9_0_OR_GREATER
+        return Vector128.AddSaturate(a, b);
+#else
+        if (Sse2.IsSupported) return Sse2.AddSaturate(a, b);
+        if (AdvSimd.IsSupported) return AdvSimd.AddSaturate(a, b);
+        var sum = a + b;
+        return sum | Vector128.LessThan(sum, a);
+#endif
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> SubtractSaturate(Vector128<byte> a, Vector128<byte> b)
+    {
+#if NET9_0_OR_GREATER
+        return Vector128.SubtractSaturate(a, b);
+#else
+        if (Sse2.IsSupported) return Sse2.SubtractSaturate(a, b);
+        if (AdvSimd.IsSupported) return AdvSimd.SubtractSaturate(a, b);
+        return Vector128.AndNot(a - b, Vector128.GreaterThan(b, a));
+#endif
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<sbyte> AddSaturate(Vector128<sbyte> a, Vector128<sbyte> b)
+    {
+#if NET9_0_OR_GREATER
+        return Vector128.AddSaturate(a, b);
+#else
+        if (Sse2.IsSupported) return Sse2.AddSaturate(a, b);
+        if (AdvSimd.IsSupported) return AdvSimd.AddSaturate(a, b);
+        var min = Vector128.Create((short)-128);
+        var max = Vector128.Create((short)127);
+        var lo = Vector128.Min(Vector128.Max(Vector128.WidenLower(a) + Vector128.WidenLower(b), min), max);
+        var hi = Vector128.Min(Vector128.Max(Vector128.WidenUpper(a) + Vector128.WidenUpper(b), min), max);
+        return Vector128.Narrow(lo, hi);
+#endif
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<sbyte> SubtractSaturate(Vector128<sbyte> a, Vector128<sbyte> b)
+    {
+#if NET9_0_OR_GREATER
+        return Vector128.SubtractSaturate(a, b);
+#else
+        if (Sse2.IsSupported) return Sse2.SubtractSaturate(a, b);
+        if (AdvSimd.IsSupported) return AdvSimd.SubtractSaturate(a, b);
+        var min = Vector128.Create((short)-128);
+        var max = Vector128.Create((short)127);
+        var lo = Vector128.Min(Vector128.Max(Vector128.WidenLower(a) - Vector128.WidenLower(b), min), max);
+        var hi = Vector128.Min(Vector128.Max(Vector128.WidenUpper(a) - Vector128.WidenUpper(b), min), max);
+        return Vector128.Narrow(lo, hi);
+#endif
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<byte> AbsDifference(Vector128<byte> a, Vector128<byte> b) =>
-        Vector128.SubtractSaturate(a, b) | Vector128.SubtractSaturate(b, a);
+        SubtractSaturate(a, b) | SubtractSaturate(b, a);
 
     // 2|p0 - q0| + |p1 - q1| / 2 <= edge. The saturated sum is exact up to 255, above any limit.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -149,8 +206,8 @@ internal static class Vp8LoopFilter
     {
         Vector128<byte> d0 = AbsDifference(p0, q0);
         Vector128<byte> d1 = Vector128.ShiftRightLogical(AbsDifference(p1, q1), 1);
-        Vector128<byte> sum = Vector128.AddSaturate(Vector128.AddSaturate(d0, d0), d1);
-        return Vector128.Equals(Vector128.SubtractSaturate(sum, Vector128.Create((byte)edge)), Vector128<byte>.Zero);
+        Vector128<byte> sum = AddSaturate(AddSaturate(d0, d0), d1);
+        return Vector128.Equals(SubtractSaturate(sum, Vector128.Create((byte)edge)), Vector128<byte>.Zero);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -169,12 +226,12 @@ internal static class Vp8LoopFilter
     private static Vector128<sbyte> Adjust(Vector128<sbyte> outer, Vector128<sbyte> delta, Vector128<byte> mask,
         ref Vector128<sbyte> p0, ref Vector128<sbyte> q0)
     {
-        Vector128<sbyte> a = Vector128.AddSaturate(Vector128.AddSaturate(Vector128.AddSaturate(outer, delta), delta), delta);
+        Vector128<sbyte> a = AddSaturate(AddSaturate(AddSaturate(outer, delta), delta), delta);
         a &= mask.AsSByte();
-        Vector128<sbyte> qAdjust = ShiftRight3(Vector128.AddSaturate(a, Vector128.Create((sbyte)4)));
-        Vector128<sbyte> pAdjust = ShiftRight3(Vector128.AddSaturate(a, Vector128.Create((sbyte)3)));
-        q0 = Vector128.SubtractSaturate(q0, qAdjust);
-        p0 = Vector128.AddSaturate(p0, pAdjust);
+        Vector128<sbyte> qAdjust = ShiftRight3(AddSaturate(a, Vector128.Create((sbyte)4)));
+        Vector128<sbyte> pAdjust = ShiftRight3(AddSaturate(a, Vector128.Create((sbyte)3)));
+        q0 = SubtractSaturate(q0, qAdjust);
+        p0 = AddSaturate(p0, pAdjust);
         return qAdjust;
     }
 
@@ -183,7 +240,7 @@ internal static class Vp8LoopFilter
     {
         Vector128<byte> mask = EdgeMask(p1, p0, q0, q1, edge);
         Vector128<sbyte> sp1 = ToSigned(p1), sp0 = ToSigned(p0), sq0 = ToSigned(q0), sq1 = ToSigned(q1);
-        Adjust(Vector128.SubtractSaturate(sp1, sq1), Vector128.SubtractSaturate(sq0, sp0), mask, ref sp0, ref sq0);
+        Adjust(SubtractSaturate(sp1, sq1), SubtractSaturate(sq0, sp0), mask, ref sp0, ref sq0);
         p0 = ToUnsigned(sp0);
         q0 = ToUnsigned(sq0);
     }
@@ -199,14 +256,14 @@ internal static class Vp8LoopFilter
             Vector128.Max(Vector128.Max(AbsDifference(p3, p2), AbsDifference(p2, p1)), dp1p0),
             Vector128.Max(Vector128.Max(AbsDifference(q3, q2), AbsDifference(q2, q1)), dq1q0));
         Vector128<byte> mask = EdgeMask(p1, p0, q0, q1, edge) &
-            Vector128.Equals(Vector128.SubtractSaturate(interiorMax, Vector128.Create((byte)interior)), Vector128<byte>.Zero);
+            Vector128.Equals(SubtractSaturate(interiorMax, Vector128.Create((byte)interior)), Vector128<byte>.Zero);
         Vector128<byte> highVariance = ~Vector128.Equals(
-            Vector128.SubtractSaturate(Vector128.Max(dp1p0, dq1q0), Vector128.Create((byte)hev)), Vector128<byte>.Zero);
+            SubtractSaturate(Vector128.Max(dp1p0, dq1q0), Vector128.Create((byte)hev)), Vector128<byte>.Zero);
 
         Vector128<sbyte> sp2 = ToSigned(p2), sp1 = ToSigned(p1), sp0 = ToSigned(p0);
         Vector128<sbyte> sq0 = ToSigned(q0), sq1 = ToSigned(q1), sq2 = ToSigned(q2);
-        Vector128<sbyte> outer = Vector128.SubtractSaturate(sp1, sq1);
-        Vector128<sbyte> delta = Vector128.SubtractSaturate(sq0, sp0);
+        Vector128<sbyte> outer = SubtractSaturate(sp1, sq1);
+        Vector128<sbyte> delta = SubtractSaturate(sq0, sp0);
         if (macroblockEdge)
         {
             // High-variance lanes: common_adjust with the outer taps on p0 / q0 only.
@@ -214,7 +271,7 @@ internal static class Vp8LoopFilter
 
             // The others: w = c(c(p1 - q1) + 3 (q0 - p0)) spread over three pixels each side with
             // weights 27, 18, 9 (/128, rounded); |27 w + 63| >> 7 <= 27 fits a byte unclamped.
-            Vector128<sbyte> w = Vector128.AddSaturate(Vector128.AddSaturate(Vector128.AddSaturate(outer, delta), delta), delta);
+            Vector128<sbyte> w = AddSaturate(AddSaturate(AddSaturate(outer, delta), delta), delta);
             w &= Vector128.AndNot(mask, highVariance).AsSByte();
             Vector128<short> wLow = Vector128.WidenLower(w);
             Vector128<short> wHigh = Vector128.WidenUpper(w);
@@ -225,12 +282,12 @@ internal static class Vp8LoopFilter
                 Vector128.ShiftRightArithmetic(wLow * 18 + round, 7), Vector128.ShiftRightArithmetic(wHigh * 18 + round, 7));
             Vector128<sbyte> a9 = Vector128.Narrow(
                 Vector128.ShiftRightArithmetic(wLow * 9 + round, 7), Vector128.ShiftRightArithmetic(wHigh * 9 + round, 7));
-            sq0 = Vector128.SubtractSaturate(sq0, a27);
-            sp0 = Vector128.AddSaturate(sp0, a27);
-            sq1 = Vector128.SubtractSaturate(sq1, a18);
-            sp1 = Vector128.AddSaturate(sp1, a18);
-            sq2 = Vector128.SubtractSaturate(sq2, a9);
-            sp2 = Vector128.AddSaturate(sp2, a9);
+            sq0 = SubtractSaturate(sq0, a27);
+            sp0 = AddSaturate(sp0, a27);
+            sq1 = SubtractSaturate(sq1, a18);
+            sp1 = AddSaturate(sp1, a18);
+            sq2 = SubtractSaturate(sq2, a9);
+            sp2 = AddSaturate(sp2, a9);
             p2 = ToUnsigned(sp2);
             q2 = ToUnsigned(sq2);
         }
@@ -243,8 +300,8 @@ internal static class Vp8LoopFilter
             Vector128<sbyte> half = (Vector128.ShiftRightLogical(plusOne.AsByte() ^ Vector128.Create((byte)0x80), 1)
                 - Vector128.Create((byte)64)).AsSByte();
             half &= Vector128.AndNot(mask, highVariance).AsSByte();
-            sq1 = Vector128.SubtractSaturate(sq1, half);
-            sp1 = Vector128.AddSaturate(sp1, half);
+            sq1 = SubtractSaturate(sq1, half);
+            sp1 = AddSaturate(sp1, half);
         }
 
         p1 = ToUnsigned(sp1);

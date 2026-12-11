@@ -37,9 +37,10 @@ public sealed class JpegColorEquivalenceTests
     }
 
     private delegate int VectorKernel(Span<byte> dst);
+    private delegate void ScalarKernel(Span<byte> dst, int from);
 
     /// <summary>Runs a tier's vector body + the scalar tail and compares with the scalar kernel over the whole row.</summary>
-    private static void AssertTier(string name, int n, VectorKernel vector, Action<Span<byte>, int> scalarFrom)
+    private static void AssertTier(string name, int n, VectorKernel vector, ScalarKernel scalarFrom)
     {
         var expected = new byte[n * 4 + 32];
         var actual = new byte[n * 4 + 32];

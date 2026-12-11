@@ -119,7 +119,11 @@ public static partial class ImageCodecs
         PfmImageDecoder.Registration,
     ];
 
+#if NET9_0_OR_GREATER
     private static readonly Lock s_registerLock = new();
+#else
+    private static readonly object s_registerLock = new();
+#endif
 
     /// <summary>The registry as it stands: the built-in codecs, then registered ones in registration order.</summary>
     private static ImageDecoderRegistration[] Registry => Volatile.Read(ref s_registry);

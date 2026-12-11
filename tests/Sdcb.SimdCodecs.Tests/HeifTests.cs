@@ -305,7 +305,7 @@ public sealed class HeifTests
             hash.AppendData(BitConverter.GetBytes(plane.Length));
             foreach (var sample in plane) hash.AppendData(BitConverter.GetBytes(sample));
         }
-        return Convert.ToHexStringLower(hash.GetHashAndReset());
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 
     private sealed record GoldenEntry(int Width, int Height, int BitDepth, string Digest);

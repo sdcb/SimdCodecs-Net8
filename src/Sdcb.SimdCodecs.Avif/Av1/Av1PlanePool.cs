@@ -14,7 +14,11 @@ internal sealed class Av1PlanePool
     private const int MaxFree = 160;
 
     private readonly List<Array> _free = [];
+#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
+#else
+    private readonly object _lock = new();
+#endif
 
     internal T[] Rent<T>(int length, bool clear) where T : unmanaged
     {

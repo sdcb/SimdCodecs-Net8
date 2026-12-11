@@ -545,8 +545,20 @@ public static partial class WebpDecoder
         byte[] chromaRows = WebpBufferPool<byte>.Rent(checked(width * 2));
         try
         {
+#if NET9_0_OR_GREATER
             var sink = new RgbaSink(output, stride, width, height, fancy, alpha, tRows, chromaRows, pendingAlpha);
             Vp8Decoder.DecodeFrame(bitstream, width, height, ablation, ref sink, cancellationToken);
+#else
+            unsafe
+            {
+                fixed (byte* outputPtr = output)
+                fixed (byte* alphaPtr = alpha)
+                {
+                    var sink = new RgbaSink(outputPtr, output.Length, stride, width, height, fancy, alphaPtr, alpha.Length, tRows, chromaRows, pendingAlpha);
+                    Vp8Decoder.DecodeFrame(bitstream, width, height, ablation, ref sink, cancellationToken);
+                }
+            }
+#endif
         }
         finally
         {
@@ -560,6 +572,7 @@ public static partial class WebpDecoder
     /// <c>output[(r - outputRow0) × stride]</c> (a band of rows, for a streaming reader), its alpha comes from row r
     /// of the whole plane.
     /// </summary>
+#if NET9_0_OR_GREATER
     internal readonly ref struct RgbaSink(
         Span<byte> output,
         int stride,
@@ -574,6 +587,24 @@ public static partial class WebpDecoder
     {
         private readonly Span<byte> _output = output;
         private readonly ReadOnlySpan<byte> _alpha = alpha;
+#else
+    internal readonly unsafe struct RgbaSink(
+        byte* outputPtr,
+        int outputLength,
+        int stride,
+        int width,
+        int height,
+        bool fancy,
+        byte* alphaPtr,
+        int alphaLength,
+        ushort[] tRows,
+        byte[] chromaRows,
+        PendingAlpha? pendingAlpha = null,
+        int outputRow0 = 0) : IVp8RowSink
+    {
+        private Span<byte> _output => new(outputPtr, outputLength);
+        private ReadOnlySpan<byte> _alpha => new(alphaPtr, alphaLength);
+#endif
 
         public void Emit(ref byte y, int yStride, int yRow0, ref byte u, ref byte v, int uvStride, int uvRow0,
             int first, int end)

@@ -238,7 +238,7 @@ internal static class Av1Transform
                 }
                 var p = Vector128.ShiftRightLogical((Vector128.Abs(c) * q) & mask24, dqShift);
                 var v = Vector128.ConditionalSelect(Vector128.LessThan(c, Vector128<int>.Zero), -p, p);
-                Vector128.Clamp(v, vMin, vMax).CopyTo(dst.Slice(idx, 4));
+                Vector128.Min(Vector128.Max(v, vMin), vMax).CopyTo(dst.Slice(idx, 4));
             }
             if (any != Vector128<int>.Zero)
                 activeRows = r + 1;

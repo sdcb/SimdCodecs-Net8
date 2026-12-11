@@ -26,8 +26,10 @@ public sealed class BmpKernelTests
         return b;
     }
 
+    private delegate void SpanKernel(Span<byte> dst);
+
     // A destination a row long, with a sentinel span after it the kernel must not touch.
-    private static void Run(int rowBytes, Action<Span<byte>> kernel, byte[] expected, string because)
+    private static void Run(int rowBytes, SpanKernel kernel, byte[] expected, string because)
     {
         var buffer = Enumerable.Repeat((byte)0xA5, rowBytes + 64).ToArray();
         kernel(buffer.AsSpan(0, rowBytes));

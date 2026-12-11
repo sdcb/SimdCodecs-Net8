@@ -58,8 +58,19 @@ public static partial class TiffReader
         var (format, firstIfd) = ReadHeader(tiff);
 
         var sink = new BufferingSink();
+#if NET9_0_OR_GREATER
         var src = new SpanBytes(tiff);
         return ReadCore(ref src, format, firstIfd, ref sink, attachPixels: true);
+#else
+        unsafe
+        {
+            fixed (byte* p = tiff)
+            {
+                var src = new SpanBytes(p, tiff.Length);
+                return ReadCore(ref src, format, firstIfd, ref sink, attachPixels: true);
+            }
+        }
+#endif
     }
 
     /// <summary>
@@ -82,13 +93,29 @@ public static partial class TiffReader
         where TSink : ITiffStripSink
     {
         var (format, firstIfd) = ReadHeader(tiff);
+#if NET9_0_OR_GREATER
         var src = new SpanBytes(tiff);
         return ReadCore(ref src, format, firstIfd, ref sink, attachPixels: false);
+#else
+        unsafe
+        {
+            fixed (byte* p = tiff)
+            {
+                var src = new SpanBytes(p, tiff.Length);
+                return ReadCore(ref src, format, firstIfd, ref sink, attachPixels: false);
+            }
+        }
+#endif
     }
 
     private static TiffDocument ReadCore<TSrc, TSink>(ref TSrc src, TiffFormat format, long firstIfd,
         ref TSink sink, bool attachPixels)
-        where TSrc : ITiffBytes, allows ref struct
+        
+#if NET9_0_OR_GREATER
+where TSrc : ITiffBytes, allows ref struct
+#else
+where TSrc : ITiffBytes
+#endif
         where TSink : ITiffStripSink
     {
         var pages = new List<TiffPage>();
@@ -118,8 +145,19 @@ public static partial class TiffReader
     /// </summary>
     private static (TiffFormat Format, long FirstIfd) ReadHeader(ReadOnlySpan<byte> tiff)
     {
+#if NET9_0_OR_GREATER
         var src = new SpanBytes(tiff);
         return TiffIfdParser.ReadHeader(ref src);
+#else
+        unsafe
+        {
+            fixed (byte* p = tiff)
+            {
+                var src = new SpanBytes(p, tiff.Length);
+                return TiffIfdParser.ReadHeader(ref src);
+            }
+        }
+#endif
     }
 
     /// <summary>
@@ -175,6 +213,7 @@ public static partial class TiffReader
     {
         ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
         var (format, ifdOffset) = ReadHeader(tiff);
+#if NET9_0_OR_GREATER
         var src = new SpanBytes(tiff);
         // A looping chain has only the pages before the loop, as Read counts them.
         var visited = new HashSet<long>();
@@ -186,6 +225,25 @@ public static partial class TiffReader
         var sink = new BufferingSink();
         var (page, _) = ReadPage(ref src, ifdOffset, format, pageIndex, ref sink, cancellationToken);
         return page with { Pixels = sink.TakePixels() };
+#else
+        unsafe
+        {
+            fixed (byte* p = tiff)
+            {
+                var src = new SpanBytes(p, tiff.Length);
+                // A looping chain has only the pages before the loop, as Read counts them.
+                var visited = new HashSet<long>();
+                for (var i = 0; i < pageIndex && ifdOffset != 0 && visited.Add(ifdOffset); i++)
+                    ifdOffset = TiffIfdParser.ReadNextIfdOffset(ref src, ifdOffset, format);
+                if (ifdOffset == 0 || visited.Contains(ifdOffset))
+                    throw new ArgumentOutOfRangeException(nameof(pageIndex), "The file has fewer pages");
+
+                var sink = new BufferingSink();
+                var (page, _) = ReadPage(ref src, ifdOffset, format, pageIndex, ref sink, cancellationToken);
+                return page with { Pixels = sink.TakePixels() };
+            }
+        }
+#endif
     }
 
     /// <summary>
@@ -195,12 +253,28 @@ public static partial class TiffReader
     /// </summary>
     internal static int CountPages(ReadOnlySpan<byte> tiff)
     {
+#if NET9_0_OR_GREATER
         var src = new SpanBytes(tiff);
         return CountPages(ref src);
+#else
+        unsafe
+        {
+            fixed (byte* p = tiff)
+            {
+                var src = new SpanBytes(p, tiff.Length);
+                return CountPages(ref src);
+            }
+        }
+#endif
     }
 
     /// <inheritdoc cref="CountPages(ReadOnlySpan{byte})"/>
-    internal static int CountPages<T>(ref T src) where T : ITiffBytes, allows ref struct
+    internal static int CountPages<T>(ref T src) 
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         var (format, ifdOffset) = TiffIfdParser.ReadHeader(ref src);
         var visited = new HashSet<long>();
@@ -253,7 +327,12 @@ public static partial class TiffReader
 
     private static (TiffPage Page, long NextIfdOffset) ReadPage<TSrc, TSink>(ref TSrc src, long ifdOffset,
         TiffFormat fileFormat, int pageIndex, ref TSink sink, CancellationToken cancellationToken = default)
-        where TSrc : ITiffBytes, allows ref struct
+        
+#if NET9_0_OR_GREATER
+where TSrc : ITiffBytes, allows ref struct
+#else
+where TSrc : ITiffBytes
+#endif
         where TSink : ITiffStripSink
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -504,7 +583,12 @@ public static partial class TiffReader
 
     /// <summary>The coded bytes of segment <paramref name="index"/>, refused when the file does not hold them.</summary>
     private static ReadOnlySpan<byte> SegmentView<T>(ref T src, long offset, long byteCount, int index, ref byte[]? buffer)
-        where T : ITiffBytes, allows ref struct
+        
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         // Both are non-negative (the parser refuses offsets past long.MaxValue), so the test cannot wrap. A stream can be
         // longer than an array holds, so the count is bounded by that too (a span never is, so it changes nothing there).

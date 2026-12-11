@@ -44,7 +44,7 @@ public sealed class PngApngOracleTests
         return frames;
     }
 
-    private static string Md5(byte[] data) => Convert.ToHexStringLower(MD5.HashData(data));
+    private static string Md5(byte[] data) => Convert.ToHexString(MD5.HashData(data)).ToLowerInvariant();
 
     private static void ShouldMatchFfmpeg(byte[] file, string ffmpeg, string what)
     {

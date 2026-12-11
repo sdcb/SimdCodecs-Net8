@@ -167,7 +167,7 @@ public sealed class TiffBigTiffReadTests
         TiffImageDecoder.TryReadMetadata(file, out var metadata).ShouldBeTrue();
         var exif = ExifReader.FromTiff(metadata!.Exif.Span).ShouldNotBeNull();
         exif.Iso.ShouldBe(400);
-        exif.RawTags.ShouldContainKey((ushort)42036);
+        exif.RawTags.ContainsKey((ushort)42036).ShouldBeTrue();
     }
 
     [Fact]

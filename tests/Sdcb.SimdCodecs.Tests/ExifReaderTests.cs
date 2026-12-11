@@ -37,8 +37,8 @@ public sealed class ExifReaderTests
         exif.FileTime.ShouldBe(new DateTime(2026, 4, 8, 21, 18, 28));
         // Without an explicit DateTimeOriginal, CaptureTime should fall back to DateTime.
         exif.CaptureTime.ShouldBe(new DateTime(2026, 4, 8, 21, 18, 28));
-        exif.RawTags.ShouldContainKey(ExifTag.Make);
-        exif.RawTags.ShouldContainKey(ExifTag.Model);
+        exif.RawTags.ContainsKey(ExifTag.Make).ShouldBeTrue();
+        exif.RawTags.ContainsKey(ExifTag.Model).ShouldBeTrue();
     }
 
     [Fact]

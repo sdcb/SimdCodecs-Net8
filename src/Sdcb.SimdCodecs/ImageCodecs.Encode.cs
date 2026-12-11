@@ -31,7 +31,11 @@ public static partial class ImageCodecs
         QoiImageEncoder.Registration,
         PnmImageEncoder.Registration,
     ];
+#if NET9_0_OR_GREATER
     private static readonly Lock s_encoderLock = new();
+#else
+    private static readonly object s_encoderLock = new();
+#endif
 
     /// <summary>The encoder registry as it stands (for tests, to put it back with <see cref="ExchangeEncoders"/>).</summary>
     internal static ImageEncoderRegistration[] EncoderSnapshot => Volatile.Read(ref s_encoders);

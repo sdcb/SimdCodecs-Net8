@@ -15,6 +15,7 @@ namespace Sdcb.SimdCodecs.Tests;
 public sealed class JpegIdctEquivalenceTests
 {
     private const int Stride = 8;
+    private delegate void IdctKernel(byte[] dst, int offset, int stride, ReadOnlySpan<short> block);
 
     private static void AllAgree(short[] block, string because)
     {
@@ -133,7 +134,7 @@ public sealed class JpegIdctEquivalenceTests
         const int stride = 37;
         const int offset = 11;
         var outputs = new List<byte[]>();
-        foreach (var kernel in new Action<byte[], int, int, ReadOnlySpan<short>>[]
+        foreach (var kernel in new IdctKernel[]
                  { JpegIdct.Idct8x8Scalar, JpegIdct.Idct8x8V128, JpegIdct.Idct8x8V256, JpegIdct.Idct8x8V128Reg })
         {
             var buf = new byte[stride * 8 + offset];

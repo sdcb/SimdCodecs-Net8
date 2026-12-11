@@ -521,7 +521,7 @@ internal static class JpegEncoderKernels
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector256<int> Quantize(Vector256<float> v, ReadOnlySpan<float> recip, int o) =>
-        Vector256.ConvertToInt32Native(Vector256.Round(v * Vector256.Create(recip.Slice(o, 8))));
+        V256.ConvertToInt32Native(V256.Round(v * Vector256.Create(recip.Slice(o, 8))));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector256<short> Pack(Vector256<int> a, Vector256<int> b) =>
@@ -667,7 +667,7 @@ internal static class JpegEncoderKernels
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void Quantize(Vector128<float> v, ReadOnlySpan<float> recip, Span<int> t, int o) =>
-        Vector128.ConvertToInt32Native(Vector128.Round(v * Vector128.Create(recip.Slice(o, 4)))).CopyTo(t.Slice(o, 4));
+        V128.ConvertToInt32Native(V128.Round(v * Vector128.Create(recip.Slice(o, 4)))).CopyTo(t.Slice(o, 4));
 
     // ------------------------------------------------------------------ non-zero mask
 

@@ -432,9 +432,22 @@ internal sealed class WebpRowReader : StreamingRowReader
         ReadOnlySpan<byte> alpha = _alpha is null ? default : _alpha.AsSpan(0, _width * _height);
         if (direct.IsEmpty)
         {
+#if NET9_0_OR_GREATER
             var sink = new WebpDecoder.RgbaSink(_band, _width * 4, _width, _height, fancy: true, alpha, _tRows!, _chromaRows!,
                 outputRow0: first);
             _frame.FinishRow(ref sink, int.MaxValue);
+#else
+            unsafe
+            {
+                fixed (byte* bandPtr = _band)
+                fixed (byte* alphaPtr = alpha)
+                {
+                    var sink = new WebpDecoder.RgbaSink(bandPtr, _band!.Length, _width * 4, _width, _height, fancy: true,
+                        alphaPtr, alpha.Length, _tRows!, _chromaRows!, outputRow0: first);
+                    _frame.FinishRow(ref sink, int.MaxValue);
+                }
+            }
+#endif
             (_bandFirst, _bandEnd, _bandNext) = (first, _frame.Emitted, first);
         }
         else
@@ -442,9 +455,22 @@ internal sealed class WebpRowReader : StreamingRowReader
             // DecodeRows chose direct only when the rows this macroblock row emits, [first, end), fit the rows left
             // in the request, and the base checked the destination for all of those at directStride: every row
             // the sink writes (it indexes from first) is inside direct.
+#if NET9_0_OR_GREATER
             var sink = new WebpDecoder.RgbaSink(direct, directStride, _width, _height, fancy: true, alpha, _tRows!,
                 _chromaRows!, outputRow0: first);
             _frame.FinishRow(ref sink, int.MaxValue);
+#else
+            unsafe
+            {
+                fixed (byte* directPtr = direct)
+                fixed (byte* alphaPtr = alpha)
+                {
+                    var sink = new WebpDecoder.RgbaSink(directPtr, direct.Length, directStride, _width, _height, fancy: true,
+                        alphaPtr, alpha.Length, _tRows!, _chromaRows!, outputRow0: first);
+                    _frame.FinishRow(ref sink, int.MaxValue);
+                }
+            }
+#endif
             rowsWritten += _frame.Emitted - first;
             (_bandFirst, _bandEnd, _bandNext) = (_frame.Emitted, _frame.Emitted, _frame.Emitted);
         }

@@ -208,7 +208,9 @@ public sealed class PnmKernelTests
     private static readonly int[] Counts = [1, 2, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 200];
     private static readonly int[] Tiers = [PnmKernels.Scalar, PnmKernels.Vector128Tier, PnmKernels.Vector256Tier];
 
-    private static void Run(int length, Action<Span<byte>> kernel, byte[] expected, string because)
+    private delegate void SpanKernel(Span<byte> dst);
+
+    private static void Run(int length, SpanKernel kernel, byte[] expected, string because)
     {
         var buffer = Enumerable.Repeat((byte)0xA5, length + 64).ToArray();
         kernel(buffer.AsSpan(0, length));

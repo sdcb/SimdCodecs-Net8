@@ -196,11 +196,11 @@ internal static class JpegColor
     // NaN and the clamp keeps them in [0, 255], so the results are identical.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<int> ToByte(Vector128<float> v) =>
-        V128.ConvertToInt32Native(Vector128.MinNative(Vector128.MaxNative(v + Vector128.Create(0.5f), Vector128<float>.Zero), Vector128.Create(255f)));
+        V128.ConvertToInt32Native(V128.MinNative(V128.MaxNative(v + Vector128.Create(0.5f), Vector128<float>.Zero), Vector128.Create(255f)));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector256<int> ToByte(Vector256<float> v) =>
-        Vector256.ConvertToInt32Native(Vector256.MinNative(Vector256.MaxNative(v + Vector256.Create(0.5f), Vector256<float>.Zero), Vector256.Create(255f)));
+        V256.ConvertToInt32Native(V256.MinNative(V256.MaxNative(v + Vector256.Create(0.5f), Vector256<float>.Zero), Vector256.Create(255f)));
 
     /// <summary>
     /// Eight pixels' pre-rounding r, g, b → 32 packed bytes, AVX2. trunc(v + 0.5) first and
@@ -214,9 +214,9 @@ internal static class JpegColor
     private static Vector256<byte> PackSaturate(Vector256<float> r, Vector256<float> g, Vector256<float> b, bool bgr)
     {
         var half = Vector256.Create(0.5f);
-        var ri = Vector256.ConvertToInt32Native(r + half);
-        var gi = Vector256.ConvertToInt32Native(g + half);
-        var bi = Vector256.ConvertToInt32Native(b + half);
+        var ri = V256.ConvertToInt32Native(r + half);
+        var gi = V256.ConvertToInt32Native(g + half);
+        var bi = V256.ConvertToInt32Native(b + half);
         var lo = Avx2.PackSignedSaturate(bgr ? bi : ri, gi);
         var hi = Avx2.PackSignedSaturate(bgr ? ri : bi, Vector256.Create(255));
         return Avx2.Shuffle(Avx2.PackUnsignedSaturate(lo, hi),

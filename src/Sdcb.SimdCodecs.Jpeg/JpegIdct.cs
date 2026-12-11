@@ -334,10 +334,10 @@ internal static class JpegIdct
         Vector256<ulong> b0123, b4567;
         if (Avx2.IsSupported)
         {
-            var p01 = Avx2.PackSignedSaturate(Vector256.ConvertToInt32Native(c0 + bias), Vector256.ConvertToInt32Native(c1 + bias));
-            var p23 = Avx2.PackSignedSaturate(Vector256.ConvertToInt32Native(c2 + bias), Vector256.ConvertToInt32Native(c3 + bias));
-            var p45 = Avx2.PackSignedSaturate(Vector256.ConvertToInt32Native(c4 + bias), Vector256.ConvertToInt32Native(c5 + bias));
-            var p67 = Avx2.PackSignedSaturate(Vector256.ConvertToInt32Native(c6 + bias), Vector256.ConvertToInt32Native(c7 + bias));
+            var p01 = Avx2.PackSignedSaturate(V256.ConvertToInt32Native(c0 + bias), V256.ConvertToInt32Native(c1 + bias));
+            var p23 = Avx2.PackSignedSaturate(V256.ConvertToInt32Native(c2 + bias), V256.ConvertToInt32Native(c3 + bias));
+            var p45 = Avx2.PackSignedSaturate(V256.ConvertToInt32Native(c4 + bias), V256.ConvertToInt32Native(c5 + bias));
+            var p67 = Avx2.PackSignedSaturate(V256.ConvertToInt32Native(c6 + bias), V256.ConvertToInt32Native(c7 + bias));
             var rowOrder = Vector256.Create(0, 4, 1, 5, 2, 6, 3, 7);
             b0123 = Avx2.PermuteVar8x32(Avx2.PackUnsignedSaturate(p01, p23).AsInt32(), rowOrder).AsUInt64();
             b4567 = Avx2.PermuteVar8x32(Avx2.PackUnsignedSaturate(p45, p67).AsInt32(), rowOrder).AsUInt64();
@@ -583,11 +583,11 @@ internal static class JpegIdct
         var lo = Vector128<float>.Zero;
         var hi = Vector128.Create(Max);
         var ia = Vector128.Narrow(
-            Vector128.ConvertToInt32Native(Vector128.MinNative(Vector128.MaxNative(aLo + bias, lo), hi)),
-            Vector128.ConvertToInt32Native(Vector128.MinNative(Vector128.MaxNative(aHi + bias, lo), hi))).AsUInt16();
+            V128.ConvertToInt32Native(V128.MinNative(V128.MaxNative(aLo + bias, lo), hi)),
+            V128.ConvertToInt32Native(V128.MinNative(V128.MaxNative(aHi + bias, lo), hi))).AsUInt16();
         var ib = Vector128.Narrow(
-            Vector128.ConvertToInt32Native(Vector128.MinNative(Vector128.MaxNative(bLo + bias, lo), hi)),
-            Vector128.ConvertToInt32Native(Vector128.MinNative(Vector128.MaxNative(bHi + bias, lo), hi))).AsUInt16();
+            V128.ConvertToInt32Native(V128.MinNative(V128.MaxNative(bLo + bias, lo), hi)),
+            V128.ConvertToInt32Native(V128.MinNative(V128.MaxNative(bHi + bias, lo), hi))).AsUInt16();
         return Vector128.Narrow(ia, ib).AsUInt64();
     }
 
@@ -750,8 +750,8 @@ internal static class JpegIdct
         var bias = Vector128.Create(Bias);
         for (var y = 0; y < 8; y++)
         {
-            var a = V128.ConvertToInt32Native(Vector128.MinNative(Vector128.MaxNative(Vector128.Create<float>(o.Slice(y * 8)) + bias, lo), hi));
-            var b = V128.ConvertToInt32Native(Vector128.MinNative(Vector128.MaxNative(Vector128.Create<float>(o.Slice(y * 8 + 4)) + bias, lo), hi));
+            var a = V128.ConvertToInt32Native(V128.MinNative(V128.MaxNative(Vector128.Create<float>(o.Slice(y * 8)) + bias, lo), hi));
+            var b = V128.ConvertToInt32Native(V128.MinNative(V128.MaxNative(Vector128.Create<float>(o.Slice(y * 8 + 4)) + bias, lo), hi));
             var w = Vector128.Narrow(a, b).AsUInt16();
             var bytes = Vector128.Narrow(w, w).AsUInt64();
             MemoryMarshal.Write(outPlane.AsSpan(outOffset + y * outStride, 8), bytes.GetElement(0));
@@ -925,10 +925,10 @@ internal static class JpegIdct
         var lo = Vector128<float>.Zero;
         var hi = Vector128.Create(Max);
         var bias = Vector128.Create(Bias);
-        var i0 = V128.ConvertToInt32Native(Vector128.MinNative(Vector128.MaxNative(s0 + bias, lo), hi));
-        var i1 = V128.ConvertToInt32Native(Vector128.MinNative(Vector128.MaxNative(s1 + bias, lo), hi));
-        var i2 = V128.ConvertToInt32Native(Vector128.MinNative(Vector128.MaxNative(s2 + bias, lo), hi));
-        var i3 = V128.ConvertToInt32Native(Vector128.MinNative(Vector128.MaxNative(s3 + bias, lo), hi));
+        var i0 = V128.ConvertToInt32Native(V128.MinNative(V128.MaxNative(s0 + bias, lo), hi));
+        var i1 = V128.ConvertToInt32Native(V128.MinNative(V128.MaxNative(s1 + bias, lo), hi));
+        var i2 = V128.ConvertToInt32Native(V128.MinNative(V128.MaxNative(s2 + bias, lo), hi));
+        var i3 = V128.ConvertToInt32Native(V128.MinNative(V128.MaxNative(s3 + bias, lo), hi));
 
         // Every lane is 0..255 here, so the truncating narrows are exact.
         var bytes = Vector128.Narrow(Vector128.Narrow(i0, i1).AsUInt16(), Vector128.Narrow(i2, i3).AsUInt16()).AsUInt32();

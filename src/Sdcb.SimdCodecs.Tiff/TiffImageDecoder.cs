@@ -207,6 +207,7 @@ public sealed class TiffImageDecoder : IMultiFrameImageDecoder, IStreamingImageD
         var bandRows = Math.Min(layout.Geometry.SegmentHeight, rect.Height);
         var bandStride = rect.Width * plan.OutBytesPerPixel;
         var band = ArrayPool<byte>.Shared.Rent(bandRows * bandStride);
+#if NET9_0_OR_GREATER
         var src = new SpanBytes(data);
         try
         {
@@ -225,6 +226,32 @@ public sealed class TiffImageDecoder : IMultiFrameImageDecoder, IStreamingImageD
             }
             return true;
         }
+#else
+        try
+        {
+            unsafe
+            {
+                fixed (byte* p = data)
+                {
+                    var src = new SpanBytes(p, data.Length);
+                    var first = layout.Geometry.DownIndexForRow(rect.Y);
+                    var last = layout.Geometry.DownIndexForRow(rect.Y + rect.Height - 1);
+                    for (var down = first; down <= last; down++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var (y0, rows) = BandRows(layout, rect, down);
+                        DecodeBand(ref src, layout, plan, rect, down, band.AsSpan(0, rows * bandStride), bandStride);
+                        for (var r = 0; r < rows; r++)
+                        {
+                            PixelConverter.ConvertRow(band.AsSpan(r * bandStride, bandStride), plan.OutChannels, plan.OutFormat,
+                                destination.Slice((y0 - rect.Y + r) * rowStride), format, rect.Width);
+                        }
+                    }
+                    return true;
+                }
+            }
+        }
+#endif
         catch (Exception e) when (e is InvalidDataException or NotSupportedException)
         {
             return false;
@@ -253,7 +280,12 @@ public sealed class TiffImageDecoder : IMultiFrameImageDecoder, IStreamingImageD
     /// the whole-page read tolerates) is left as zeros, as the whole-page read leaves it.
     /// </summary>
     internal static void DecodeBand<T>(ref T src, TiffPageLayout layout, TiffColor plan, PixelRect rect,
-        int down, Span<byte> band, int bandStride) where T : ITiffBytes, allows ref struct
+        int down, Span<byte> band, int bandStride) 
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         var g = layout.Geometry;
         var (y0, rows) = BandRows(layout, rect, down);
@@ -390,6 +422,7 @@ public sealed class TiffImageDecoder : IMultiFrameImageDecoder, IStreamingImageD
             try
             {
                 var target = result.WritablePixels;
+#if NET9_0_OR_GREATER
                 var src = new SpanBytes(data);
                 var bandStride = region.Width * plan.OutBytesPerPixel;
                 var first = layout.Geometry.DownIndexForRow(region.Y);
@@ -401,6 +434,25 @@ public sealed class TiffImageDecoder : IMultiFrameImageDecoder, IStreamingImageD
                     DecodeBand(ref src, layout, plan, region, down,
                         target.Slice((y0 - region.Y) * bandStride, rows * bandStride), bandStride);
                 }
+#else
+                unsafe
+                {
+                    fixed (byte* p = data)
+                    {
+                        var src = new SpanBytes(p, data.Length);
+                        var bandStride = region.Width * plan.OutBytesPerPixel;
+                        var first = layout.Geometry.DownIndexForRow(region.Y);
+                        var last = layout.Geometry.DownIndexForRow(region.Y + region.Height - 1);
+                        for (var down = first; down <= last; down++)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            var (y0, rows) = BandRows(layout, region, down);
+                            DecodeBand(ref src, layout, plan, region, down,
+                                target.Slice((y0 - region.Y) * bandStride, rows * bandStride), bandStride);
+                        }
+                    }
+                }
+#endif
             }
             catch (NotSupportedException e)
             {

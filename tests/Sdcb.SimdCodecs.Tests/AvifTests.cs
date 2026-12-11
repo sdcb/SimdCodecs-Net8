@@ -204,7 +204,7 @@ public sealed class AvifTests
             AppendPlanesHash(sha, planes, hdr);
         }
 
-        string digest = Convert.ToHexStringLower(sha.GetCurrentHash());
+        string digest = Convert.ToHexString(sha.GetCurrentHash()).ToLowerInvariant();
         digest.ShouldBe(expected.Digest, $"{fixture} ({seq.FrameCount} frames)");
     }
 
@@ -613,7 +613,7 @@ public sealed class AvifTests
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         Span<byte> hdr = stackalloc byte[12];
         AppendPlanesHash(sha, p, hdr);
-        return Convert.ToHexStringLower(sha.GetCurrentHash());
+        return Convert.ToHexString(sha.GetCurrentHash()).ToLowerInvariant();
     }
 
     private static void AppendPlanesHash(IncrementalHash sha, AvifDecodedPlanes p, Span<byte> hdr)

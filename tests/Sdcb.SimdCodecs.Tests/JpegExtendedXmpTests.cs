@@ -389,7 +389,7 @@ public sealed class JpegExtendedXmpTests
         foreach (var (input, expected) in suite)
         {
             JpegMd5.HashData(Encoding.ASCII.GetBytes(input), digest);
-            Convert.ToHexStringLower(digest).ShouldBe(expected, input);
+            Convert.ToHexString(digest).ToLowerInvariant().ShouldBe(expected, input);
         }
     }
 

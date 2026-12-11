@@ -156,7 +156,7 @@ public sealed class TiffJpegReadTests
         // different stream: the strip's own tables replace the shared ones, as T.81 says later tables do.
         var rgb = Smooth(3);
         var jpeg = JpegEncoder.Encode(rgb, W, H, 3, new JpegEncodeOptions { Quality = 90 });
-        var other = JpegEncoder.Encode(Smooth(3).Reverse().ToArray(), W, H, 3, new JpegEncodeOptions { Quality = 20 });
+        var other = JpegEncoder.Encode(Enumerable.Reverse(Smooth(3)).ToArray(), W, H, 3, new JpegEncodeOptions { Quality = 20 });
         var tags = B.Basic(W, H, 3, 8, TiffCompression.Jpeg, TiffPhotometric.YCbCr);
         tags.Add(B.Bytes(TiffTag.JpegTables, TiffFieldType.Undefined, TablesOf(other)));
         var tiff = new B().AddPage(tags, [jpeg]).Build();

@@ -172,8 +172,19 @@ public static partial class TiffReader
     /// <summary>Reads how page <paramref name="pageIndex"/> is cut into segments, touching nothing but the header and the IFDs on the way.</summary>
     public static TiffPageLayout ReadLayout(ReadOnlySpan<byte> tiff, int pageIndex = 0)
     {
+#if NET9_0_OR_GREATER
         var src = new SpanBytes(tiff);
         return ReadLayoutCore(ref src, pageIndex);
+#else
+        unsafe
+        {
+            fixed (byte* p = tiff)
+            {
+                var src = new SpanBytes(p, tiff.Length);
+                return ReadLayoutCore(ref src, pageIndex);
+            }
+        }
+#endif
     }
 
     /// <inheritdoc cref="ReadLayout(ReadOnlySpan{byte}, int)"/>
@@ -203,17 +214,40 @@ public static partial class TiffReader
     /// <exception cref="ArgumentException"><paramref name="destination"/> is smaller than the segment needs.</exception>
     public static TiffSegmentRect ReadSegment(ReadOnlySpan<byte> tiff, int pageIndex, int segmentIndex, Span<byte> destination)
     {
+#if NET9_0_OR_GREATER
         var src = new SpanBytes(tiff);
         var layout = ReadLayoutCore(ref src, pageIndex);
         return ReadSegmentCore(ref src, layout, segmentIndex, destination);
+#else
+        unsafe
+        {
+            fixed (byte* p = tiff)
+            {
+                var src = new SpanBytes(p, tiff.Length);
+                var layout = ReadLayoutCore(ref src, pageIndex);
+                return ReadSegmentCore(ref src, layout, segmentIndex, destination);
+            }
+        }
+#endif
     }
 
     /// <summary>As above, with a layout from <see cref="ReadLayout(ReadOnlySpan{byte}, int)"/> of the same file, so no directory is parsed again.</summary>
     public static TiffSegmentRect ReadSegment(ReadOnlySpan<byte> tiff, TiffPageLayout layout, int segmentIndex, Span<byte> destination)
     {
         ArgumentNullException.ThrowIfNull(layout);
+#if NET9_0_OR_GREATER
         var src = new SpanBytes(tiff);
         return ReadSegmentCore(ref src, layout, segmentIndex, destination);
+#else
+        unsafe
+        {
+            fixed (byte* p = tiff)
+            {
+                var src = new SpanBytes(p, tiff.Length);
+                return ReadSegmentCore(ref src, layout, segmentIndex, destination);
+            }
+        }
+#endif
     }
 
     /// <inheritdoc cref="ReadSegment(ReadOnlySpan{byte}, int, int, Span{byte})"/>
@@ -253,7 +287,12 @@ public static partial class TiffReader
     private static FileStream OpenForSegments(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1);
 
-    internal static TiffPageLayout ReadLayoutCore<T>(ref T src, int pageIndex) where T : ITiffBytes, allows ref struct
+    internal static TiffPageLayout ReadLayoutCore<T>(ref T src, int pageIndex) 
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
         var (format, ifdOffset) = TiffIfdParser.ReadHeader(ref src);
@@ -274,7 +313,12 @@ public static partial class TiffReader
     }
 
     internal static TiffSegmentRect ReadSegmentCore<T>(ref T src, TiffPageLayout layout, int segmentIndex,
-        Span<byte> destination) where T : ITiffBytes, allows ref struct
+        Span<byte> destination) 
+#if NET9_0_OR_GREATER
+where T : ITiffBytes, allows ref struct
+#else
+where T : ITiffBytes
+#endif
     {
         var rect = layout.SegmentRectangle(segmentIndex);   // throws ArgumentOutOfRangeException
         var bytesPerPixel = layout.BytesPerPixel;

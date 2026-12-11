@@ -370,7 +370,7 @@ internal static class Av1LoopRestoration
             var s = f0 * Load4(row.Slice(c, 4)) + f1 * Load4(row.Slice(c + 1, 4)) + f2 * Load4(row.Slice(c + 2, 4))
                   + f3 * Load4(row.Slice(c + 3, 4)) + f4 * Load4(row.Slice(c + 4, 4)) + f5 * Load4(row.Slice(c + 5, 4))
                   + f6 * Load4(row.Slice(c + 6, 4));
-            Vector128.Clamp(Vector128.ShiftRightArithmetic(s + rnd, round0), lo, hi).CopyTo(outRow.Slice(c, 4));
+            Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic(s + rnd, round0), lo), hi).CopyTo(outRow.Slice(c, 4));
         }
         return c;
     }
@@ -402,7 +402,7 @@ internal static class Av1LoopRestoration
             var s = f[0] * Vector128.Create(i0.Slice(c, 4)) + f[1] * Vector128.Create(i1.Slice(c, 4)) + f[2] * Vector128.Create(i2.Slice(c, 4))
                   + f[3] * Vector128.Create(i3.Slice(c, 4)) + f[4] * Vector128.Create(i4.Slice(c, 4)) + f[5] * Vector128.Create(i5.Slice(c, 4))
                   + f[6] * Vector128.Create(i6.Slice(c, 4));
-            Store4(Vector128.Clamp(Vector128.ShiftRightArithmetic(s + rnd, round1), Vector128<int>.Zero, max), outRow.Slice(c, 4));
+            Store4(Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic(s + rnd, round1), Vector128<int>.Zero), max), outRow.Slice(c, 4));
         }
         return c;
     }
@@ -482,7 +482,7 @@ internal static class Av1LoopRestoration
             var v = vW1 * u
                   + vW0 * (f0.IsEmpty ? u : Vector128.Create(f0.Slice(j, 4)))
                   + vW2 * (f1.IsEmpty ? u : Vector128.Create(f1.Slice(j, 4)));
-            Store4(Vector128.Clamp(Vector128.ShiftRightArithmetic(v + rnd, shift), Vector128<int>.Zero, max), outRow.Slice(j, 4));
+            Store4(Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic(v + rnd, shift), Vector128<int>.Zero), max), outRow.Slice(j, 4));
         }
         return j;
     }
